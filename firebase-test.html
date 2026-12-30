@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Shadow Killers - Firebase Test</title>
+<style>
+body{margin:0;background:#0b1220;color:#f3f6fb;font:15px system-ui;padding:20px}
+main{max-width:620px;margin:30px auto;background:#141f30;border:1px solid #29384e;border-radius:16px;padding:20px}
+h1{font-size:22px}p{color:#b7c5d6;line-height:1.5}
+input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:9px;font:inherit}
+input{background:#0d1726;color:white;border:1px solid #29384e}
+button{background:#55d6a2;color:#092018;border:0;font-weight:700}
+.secondary{background:#1b2940;color:white;border:1px solid #29384e}
+#status{padding:12px;border-radius:9px;background:#0d1726;margin:14px 0;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1726;padding:12px;border-radius:9px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>🏏 Shadow Killers — Firebase Test</h1>
+<p>This is a connection test for the Shadow Killers Firebase project. It does not change or delete your existing app data.</p>
+<div id="status">Connecting to Firebase…</div>
+<section id="loginBox">
+<h3>Admin login</h3>
+<input id="email" type="email" placeholder="Admin email">
+<input id="password" type="password" placeholder="Admin password">
+<button id="loginBtn">Login as admin</button>
+</section>
+<section id="adminBox" class="hidden">
+<p id="adminLabel"></p>
+<button id="logoutBtn" class="secondary">Logout</button>
+<h3>Cloud data test</h3>
+<button id="writeBtn">Write a harmless test status</button>
+</section>
+<h3>Cloud data at /teamData</h3>
+<pre id="cloudData">Waiting for database permission…</pre>
+<p>Note: Database rules are currently locked. A permission-denied message is expected until the rules are deliberately updated.</p>
+</main>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig={
+ apiKey:"AIzaSyCXVsTHAiNXaCuw9FThk_QJxgMPq3or-aI",
+ authDomain:"shadow-killers-d5f23.firebaseapp.com",
+ databaseURL:"https://shadow-killers-d5f23-default-rtdb.asia-southeast1.firebasedatabase.app",
+ projectId:"shadow-killers-d5f23",
+ storageBucket:"shadow-killers-d5f23.firebasestorage.app",
+ messagingSenderId:"820638197665",
+ appId:"1:820638197665:web:4ce34cb60ba8149dc08de0"
+};
+const ADMIN_UID="HsX8Au4p7nQKPSk1tqznKpKuiBy1";
+const statusEl=document.getElementById("status");
+const cloudEl=document.getElementById("cloudData");
+const loginBox=document.getElementById("loginBox");
+const adminBox=document.getElementById("adminBox");
+let dbRef;
+try{
+ firebase.initializeApp(firebaseConfig);
+ const auth=firebase.auth();
+ dbRef=firebase.database().ref("teamData");
+ statusEl.textContent="Firebase SDK loaded. Checking database access…";
+ dbRef.on("value",snap=>{
+   cloudEl.textContent=snap.exists()?JSON.stringify(snap.val(),null,2):"Database path /teamData is currently empty.";
+   statusEl.textContent="Database read connection successful.";
+ },err=>{
+   statusEl.textContent="Database read blocked: "+err.message;
+   cloudEl.textContent="No data shown. This is expected while Database Rules are locked.";
+ });
+ auth.onAuthStateChanged(user=>{
+   const isAdmin=!!user&&user.uid===ADMIN_UID;
+   loginBox.classList.toggle("hidden",isAdmin);
+   adminBox.classList.toggle("hidden",!isAdmin);
+   if(user&&!isAdmin){
+     statusEl.textContent="This account is not the authorized admin. Signing out.";
+     auth.signOut();
+   }else if(isAdmin){
+     document.getElementById("adminLabel").textContent="Admin authenticated.";
+     statusEl.textContent="Admin signed in. Database rules still control all writes.";
+   }
+ });
+ document.getElementById("loginBtn").onclick=async()=>{
+   const email=document.getElementById("email").value.trim();
+   const password=document.getElementById("password").value;
+   if(!email||!password){alert("Enter admin email and password.");return;}
+   try{await auth.signInWithEmailAndPassword(email,password);document.getElementById("password").value="";}
+   catch(e){statusEl.textContent="Login failed: "+e.message;}
+ };
+ document.getElementById("logoutBtn").onclick=()=>auth.signOut();
+ document.getElementById("writeBtn").onclick=async()=>{
+   if(!auth.currentUser||auth.currentUser.uid!==ADMIN_UID){alert("Admin login required.");return;}
+   try{
+     await dbRef.child("_connectionTest").set({message:"Shadow Killers Firebase test",updatedAt:new Date().toISOString()});
+     statusEl.textContent="Test write succeeded. The test value is stored under /teamData/_connectionTest.";
+   }catch(e){statusEl.textContent="Test write blocked: "+e.message;}
+ };
+}catch(e){statusEl.textContent="Firebase could not start: "+e.message;}
+</script>
+</body>
+</html>
